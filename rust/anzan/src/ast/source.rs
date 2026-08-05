@@ -118,6 +118,8 @@ impl Expression {
             Self::Comparison(op, lhs, rhs) => {
                 format!("({} {} {})", sub(lhs), op.symbol(), sub(rhs))
             }
+            Self::LogicalAnd(lhs, rhs) => format!("({} && {})", sub(lhs), sub(rhs)),
+            Self::LogicalOr(lhs, rhs) => format!("({} || {})", sub(lhs), sub(rhs)),
             Self::Call { name, arguments } => {
                 // Programmer mode re-spells the canonical bitwise/mod calls
                 // as infix.

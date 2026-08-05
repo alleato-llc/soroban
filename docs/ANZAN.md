@@ -298,10 +298,11 @@ numeric and raises a typed error otherwise.
 
 **Text functions.** Beyond indexing, strings flow through the text builtins:
 `len` (length), `slice(s, start, end)` (a 0-based, end-exclusive sub-range — of
-arrays too), `split(s, sep)` (into an array of pieces), `concat` / `+` (join),
-`reverse`, and the `charCode(c)` / `fromCharCode(n)` pair (character ↔ Unicode
-code point, which makes characters comparable by range). Out-of-range `slice`
-indices are a loud error, like `[i]`. See `man` for each.
+arrays too), `split(s, sep)` (into an array of pieces), `chars(s)` (into an
+array of one-character strings — the O(1)-indexable form for scanning),
+`concat` / `+` (join), `reverse`, and the `charCode(c)` / `fromCharCode(n)` pair
+(character ↔ Unicode code point, which makes characters comparable by range).
+Out-of-range `slice` indices are a loud error, like `[i]`. See `man` for each.
 
 ## 3. Operators and precedence
 
@@ -311,13 +312,23 @@ From loosest to tightest. Each line binds tighter than the one above:
 |---|---|---|
 | statement | `name = expr` · `f(a, b) = expr` | assignment / definition; only at line level |
 | lambda | `x -> expr` · `(a, b) -> expr` | legal at every expression position |
-| comparison | `< <= > >= == !=` | **non-chaining**: `a < b < c` is a parse error |
+| logical or | `\|\|` | **short-circuit**: `a \|\| b` skips `b` when `a` is nonzero |
+| logical and | `&&` | **short-circuit**: `a && b` skips `b` when `a` is zero; binds tighter than `\|\|` |
+| comparison | `< <= > >= == !=` | **non-chaining**: `a < b < c` is a parse error — use `a < b && b < c` |
 | additive | `+ -` | |
 | multiplicative | `* /` (`× ÷ ·`) and **implicit multiplication** | `2x`, `2(3+4)`, `(a)(b)`, `2 A:1`, `2pi` — a value against a **name/paren/cell**, NOT a bare number |
 | unary | `-` `+` `√` | prefix; `√x` ≡ `sqrt(x)` |
 | power | `^` | **right-associative**: `2^3^2` = `512`; exponent may carry its own sign: `2^-2` = `0.25` |
 | postfix | `expr[i]` · `expr.name` · `expr%` · `expr°` | binds tighter than `^`; chains freely |
 | primary | literals, names, calls, `(expr)`, `[…]`, `{…}`, reductions, `if(…)` | |
+
+**`&&` and `||` are short-circuit logical operators** (all modes): `a && b`
+evaluates `b` only when `a` is nonzero, `a || b` only when `a` is zero — so
+`x != 0 && 100/x > 5` is safe. Both operands must be numbers (typed truthiness),
+and the result is `1`/`0`. They bind looser than comparison (`a < b && c < d`
+groups as `(a < b) && (c < d)`), and `&&` binds tighter than `||`. They are the
+*lazy* complement to the strict, variadic, first-class `and(…)`/`or(…)`
+functions — and distinct from the Programmer-mode *bitwise* `&`/`|` (see §4).
 
 Because unary minus binds **looser** than `^`: `-2^2` = `-4`.
 **`%` is a postfix percent**: `x%` ≡ `x × 0.01`, exact (`3%` is `0.03`). It binds
@@ -891,8 +902,10 @@ namespacedef= "namespace" TYPENAME "{" [ nsmember { ";" nsmember } [ ";" ] ] "}"
 nsmember    = datadef | definition | assignment ;   (* types, functions, constants *)
 import      = "import" qualname ;
 
-expression  = lambda | comparison ;
+expression  = lambda | logicalOr ;
 lambda      = ( IDENT | "(" [ IDENT { "," IDENT } ] ")" ) "->" expression ;
+logicalOr   = logicalAnd { "||" logicalAnd } ;        (* short-circuit, loosest *)
+logicalAnd  = comparison { "&&" comparison } ;        (* short-circuit, tighter than || *)
 comparison  = additive [ compop additive ] ;          (* non-chaining *)
 compop      = "<" | "<=" | ">" | ">=" | "==" | "!=" ;
 additive    = term { ("+" | "-") term } ;

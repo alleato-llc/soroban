@@ -64,6 +64,7 @@ package struct Lexer {
         Pair("=", "="): .equalEqual, Pair("!", "="): .notEqual,
         Pair("<", "="): .lessOrEqual, Pair(">", "="): .greaterOrEqual,
         Pair("<", "<"): .shiftLeft, Pair(">", ">"): .shiftRight,
+        Pair("&", "&"): .logicalAnd, Pair("|", "|"): .logicalOr, // short-circuit logical
         Pair(".", "."): .dotDot, Pair("-", ">"): .arrow, Pair(":", ":"): .colonColon,
     ]
 

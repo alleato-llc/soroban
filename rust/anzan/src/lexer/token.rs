@@ -52,6 +52,9 @@ pub enum TokenKind {
     /// & | — Programmer-mode bitwise AND/OR.
     Ampersand,
     Pipe,
+    /// && || — short-circuit logical (all modes).
+    LogicalAnd,
+    LogicalOr,
     /// ~ — Programmer-mode bitwise NOT (needs a fixed width).
     Tilde,
     /// √ — prefix square root.

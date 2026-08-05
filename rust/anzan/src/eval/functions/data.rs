@@ -188,6 +188,15 @@ pub(crate) fn list() -> Vec<BuiltinFunction> {
             implementation: Implementation::Values(from_char_code),
         },
         BuiltinFunction {
+            name: "chars",
+            category: FunctionCategory::Data,
+            signature: "chars(text)",
+            summary: "Explodes a string into an array of its one-character strings — chars(\"abc\") is [\"a\", \"b\", \"c\"]. The O(1)-indexable character array for scanning text (a lexer's friend).",
+            examples: &["chars(\"abc\")", "len(chars(\"hello\"))"],
+            arity: 1..=1,
+            implementation: Implementation::Values(chars),
+        },
+        BuiltinFunction {
             name: "seq",
             category: FunctionCategory::Data,
             signature: "seq(from, to, step = 1)",
@@ -620,6 +629,18 @@ fn from_char_code(arguments: &[Value]) -> Result<Value, EngineError> {
             "fromCharCode({code}) is not a valid character code"
         ))),
     }
+}
+
+fn chars(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::String(text) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "chars() works on strings, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    Ok(Value::Array(
+        text.chars().map(|c| Value::String(c.to_string())).collect(),
+    ))
 }
 
 fn seq(arguments: &[Value]) -> Result<Value, EngineError> {

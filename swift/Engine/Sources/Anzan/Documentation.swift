@@ -170,8 +170,13 @@ extension Calculator {
         FunctionDoc(
             name: "comparisons",
             signature: "<  >  <=  >=  ==  !=   (≤ ≥ ≠)",
-            summary: "Comparisons return 1 (true) or 0 (false) — feed them to if(). They can't chain; use and(a < b, b < c).",
+            summary: "Comparisons return 1 (true) or 0 (false) — feed them to if(). They can't chain; use a < b && b < c.",
             examples: ["2 < 3", "0.1 + 0.2 == 0.3"]),
+        FunctionDoc(
+            name: "logical",
+            signature: "a && b   ·   a || b",
+            summary: "SHORT-CIRCUIT logical AND / OR — the right side is skipped when the left already decides, so `x != 0 && 100/x > 5` is safe. Both operands must be numbers; result is 1/0. Bind looser than comparison (a < b && c < d groups right), && tighter than ||. Distinct from the strict, variadic, first-class and()/or() functions — and from Programmer-mode bitwise & / |.",
+            examples: ["1 < 2 && 3 < 4", "0 && 1 / 0", "1 || 0"]),
         FunctionDoc(
             name: "assignment",
             signature: "x = expr   ·   f(a, b) = expr",

@@ -187,6 +187,8 @@ impl Lexer {
                 ('>', '=') => Some(TokenKind::GreaterOrEqual),
                 ('<', '<') => Some(TokenKind::ShiftLeft), // before the single-char `<`/`>`
                 ('>', '>') => Some(TokenKind::ShiftRight),
+                ('&', '&') => Some(TokenKind::LogicalAnd), // short-circuit logical, before single `&`
+                ('|', '|') => Some(TokenKind::LogicalOr),
                 ('.', '.') => Some(TokenKind::DotDot), // before the number scanner grabs the first '.'
                 ('-', '>') => Some(TokenKind::Arrow),  // before '-' lexes as minus
                 (':', ':') => Some(TokenKind::ColonColon), // namespace qualifier, before the single ':'

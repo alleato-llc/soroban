@@ -377,6 +377,21 @@ let dataFunctions: [BuiltinFunction] = [
         }),
 
     BuiltinFunction(
+        name: "chars",
+        category: .data,
+        signature: "chars(text)",
+        summary: "Explodes a string into an array of its one-character strings — chars(\"abc\") is [\"a\", \"b\", \"c\"]. The O(1)-indexable character array for scanning text (a lexer's friend).",
+        examples: ["chars(\"abc\")", "len(chars(\"hello\"))"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .string(let text) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "chars() works on strings, got \(arguments[0].kindName)")
+            }
+            return .array(text.map { .string(String($0)) })
+        }),
+
+    BuiltinFunction(
         name: "seq",
         category: .data,
         signature: "seq(from, to, step = 1)",

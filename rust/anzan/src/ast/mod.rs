@@ -78,6 +78,15 @@ pub enum Expression {
     },
     /// `a < b` etc. — evaluates to 1 (true) or 0 (false).
     Comparison(ComparisonOperator, Box<Expression>, Box<Expression>),
+    /// `a && b` — SHORT-CIRCUIT logical AND: the right side is skipped when the
+    /// left is zero. Both operands must be numbers; result is 1/0. Below
+    /// comparison, above `||`. Distinct from strict, variadic `and()` and from
+    /// Programmer-mode bitwise `&`.
+    LogicalAnd(Box<Expression>, Box<Expression>),
+    /// `a || b` — SHORT-CIRCUIT logical OR: the right side is skipped when the
+    /// left is nonzero. Both operands must be numbers; result is 1/0. The
+    /// loosest logical band, below `&&` and comparison.
+    LogicalOr(Box<Expression>, Box<Expression>),
     /// `if(cond, then, else)` — a special form: only the taken branch is
     /// evaluated, so the other may divide by zero or recurse.
     Conditional {
@@ -346,7 +355,9 @@ impl Expression {
                     || upper.contains_cell_reference()
                     || body.contains_cell_reference()
             }
-            Self::Comparison(_, lhs, rhs) => {
+            Self::Comparison(_, lhs, rhs)
+            | Self::LogicalAnd(lhs, rhs)
+            | Self::LogicalOr(lhs, rhs) => {
                 lhs.contains_cell_reference() || rhs.contains_cell_reference()
             }
             Self::Conditional {

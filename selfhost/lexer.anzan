@@ -1,0 +1,51 @@
+#!/usr/bin/env soroban
+# Self-hosted Anzan — Phase 3: the LEXER, written in Anzan itself.
+#
+#   lex(source) -> Result :  Ok([Token, ...])  or  Err("message")
+#
+# Minimal subset: integers, the operators + - * /, parens ( ), whitespace.
+# Strategy: explode the source once with chars() (O(1)-indexable array), then
+# a tail-recursive index-thread scanner. Errors are values (the Result type).
+# See docs/SELF-HOSTING.md.
+
+data Token { kind: String, text: String, pos: Number }
+
+# --- character classification (charCode makes characters comparable by range) ---
+isDigit(c) = charCode(c) >= charCode("0") && charCode(c) <= charCode("9")
+isSpace(c) = c == " " || c == "\t" || c == "\n"
+
+# single-char operator -> token kind, or "" when it isn't one
+opKind(c) = if(c == "+", "plus",
+            if(c == "-", "minus",
+            if(c == "*", "star",
+            if(c == "/", "slash",
+            if(c == "(", "lparen",
+            if(c == ")", "rparen", ""))))))
+
+# where does the digit run starting at i end? (tail-recursive)
+# && short-circuits, so cs[i] is only reached when i is in bounds — the guard
+# reads naturally now (before &&/||, this needed a nested if()).
+numberEnd(cs, i) = if(i < len(cs) && isDigit(cs[i]), numberEnd(cs, i + 1), i)
+
+# rejoin a sub-array of one-char strings into the lexeme string
+lexeme(cs, a, b) = reduce((acc, ch) -> acc + ch, slice(cs, a, b), "")
+
+# emit a number token spanning [i, j), then continue scanning at j
+afterNumber(cs, i, toks, j) = scan(cs, j,
+    concat(toks, [Token(kind: "number", text: lexeme(cs, i, j), pos: i)]))
+
+# main loop: classify cs[i], emit a token, recurse; Ok(tokens) at the end
+scan(cs, i, toks) = if(i >= len(cs), Ok(toks),
+    if(isSpace(cs[i]), scan(cs, i + 1, toks),
+    if(isDigit(cs[i]), afterNumber(cs, i, toks, numberEnd(cs, i)),
+    if(opKind(cs[i]) != "",
+       scan(cs, i + 1, concat(toks, [Token(kind: opKind(cs[i]), text: cs[i], pos: i)])),
+       Err("lex: unexpected character '" + cs[i] + "' at " + i)))))
+
+lex(source) = scan(chars(source), 0, [])
+
+# --- drive it ---
+lex("12 + 3 * 4")
+lex("(1 + 20) / 5")
+lex("")
+lex("1 @ 2")

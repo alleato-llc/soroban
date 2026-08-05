@@ -8,14 +8,41 @@ use crate::lexer::TokenKind;
 use crate::{EngineError, LanguageMode};
 
 impl Parser {
-    /// One comparison level: `additive (op additive)?`. Single comparison
-    /// only — `a < b < c` is rejected (1/0 chaining is never what you meant).
-    /// Lambdas are checked first: every expression entry point comes through
-    /// here, so `x -> …` works as an argument, an assignment value, a body…
+    /// The top of the expression ladder. Lambdas are checked first: every
+    /// expression entry point comes through here, so `x -> …` works as an
+    /// argument, an assignment value, a body… then the short-circuit logical
+    /// band (`||` loosest, then `&&`) over the comparison level.
     pub(super) fn comparison(&mut self) -> Result<Expression, EngineError> {
         if let Some(lambda) = self.lambda_expression()? {
             return Ok(lambda);
         }
+        self.logical_or()
+    }
+
+    /// `||` — loosest short-circuit band, below `&&` and comparison.
+    /// Left-assoc.
+    fn logical_or(&mut self) -> Result<Expression, EngineError> {
+        let mut lhs = self.logical_and()?;
+        while self.current().kind == TokenKind::LogicalOr {
+            self.advance();
+            lhs = Expression::LogicalOr(Box::new(lhs), Box::new(self.logical_and()?));
+        }
+        Ok(lhs)
+    }
+
+    /// `&&` — binds tighter than `||`, looser than comparison. Left-assoc.
+    fn logical_and(&mut self) -> Result<Expression, EngineError> {
+        let mut lhs = self.compare_operand()?;
+        while self.current().kind == TokenKind::LogicalAnd {
+            self.advance();
+            lhs = Expression::LogicalAnd(Box::new(lhs), Box::new(self.compare_operand()?));
+        }
+        Ok(lhs)
+    }
+
+    /// A single comparison: `additive (op additive)?`. Non-chaining — `a < b <
+    /// c` is rejected (use `a < b && b < c`). Sits below `&&`/`||`.
+    fn compare_operand(&mut self) -> Result<Expression, EngineError> {
         let lhs = self.bitwise_or()?;
         let Some(op) = comparison_operator(&self.current().kind) else {
             return Ok(lhs);

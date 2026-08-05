@@ -22,6 +22,7 @@ public struct Token: Equatable, Sendable {
         case degree            // ° — postfix degrees→radians (90° = π/2), mode-agnostic like %
         case shiftLeft, shiftRight     // << >> — Programmer-mode bit shifts (lexed mode-agnostically; parser gates)
         case ampersand, pipe           // & | — Programmer-mode bitwise AND/OR
+        case logicalAnd, logicalOr     // && || — short-circuit logical (all modes)
         case tilde                     // ~ — Programmer-mode bitwise NOT (needs a fixed width)
         case sqrtSign          // √ — prefix square root
         case lessThan, greaterThan, lessOrEqual, greaterOrEqual, equalEqual, notEqual
