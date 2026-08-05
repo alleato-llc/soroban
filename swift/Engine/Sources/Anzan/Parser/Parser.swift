@@ -83,6 +83,7 @@ package struct Parser {
 /// `sigma` is the special summation form, so a user function would be
 /// uncallable anyway.
 let ReservedNames: Set<String> = ["ans", "pi", "e", "tau", "π", "τ", "sigma", "if", "man", "manual", "help",
+                                  "try", "iferror", "ifpanic",
                                   "true", "false", "json", "rounding"]
 
 extension Parser {

@@ -25,9 +25,9 @@ mod references;
 /// Identifiers that cannot be assigned to (or defined as functions).
 /// `sigma` is the special summation form, so a user function would be
 /// uncallable anyway.
-pub(crate) const RESERVED_NAMES: [&str; 15] = [
-    "ans", "pi", "e", "tau", "π", "τ", "sigma", "if", "man", "manual", "help", "true", "false",
-    "json", "rounding",
+pub(crate) const RESERVED_NAMES: [&str; 18] = [
+    "ans", "pi", "e", "tau", "π", "τ", "sigma", "if", "man", "manual", "help", "try", "iferror",
+    "ifpanic", "true", "false", "json", "rounding",
 ];
 
 pub(crate) fn is_reserved(name: &str) -> bool {

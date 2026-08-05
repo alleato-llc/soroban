@@ -18,7 +18,7 @@ use super::data_type::DataType;
 use super::environment::{EvaluationEnvironment, UserFunction};
 use super::money::Money;
 use super::registry::FunctionRegistry;
-use super::value::{FunctionValue, Value};
+use super::value::{FunctionValue, ResultValue, Value};
 use crate::ast::{Expression, TypeAnnotation};
 use crate::{BigDecimal, EngineError};
 use helpers::binary_operator_named;
@@ -299,6 +299,37 @@ impl Evaluator<'_> {
                     then
                 };
                 self.evaluate(branch, environment, locals, depth)
+            }
+
+            Expression::TryExpression(guarded) => {
+                // Reify a raised DOMAIN error into a Result. A panic (runaway
+                // guard) is NOT caught — it propagates so the guard holds.
+                match self.evaluate(guarded, environment, locals, depth) {
+                    Ok(value) => Ok(Value::Result(Box::new(ResultValue::Ok(value)))),
+                    Err(error) if error.is_panic() => Err(error),
+                    Err(error) => Ok(Value::Result(Box::new(ResultValue::Err(error.to_string())))),
+                }
+            }
+
+            Expression::IfError { guarded, fallback } => {
+                // Domain error → fallback (kept lazy); a panic propagates.
+                match self.evaluate(guarded, environment, locals, depth) {
+                    Ok(value) => Ok(value),
+                    Err(error) if error.is_panic() => Err(error),
+                    Err(_) => self.evaluate(fallback, environment, locals, depth),
+                }
+            }
+
+            Expression::IfPanic { guarded, fallback } => {
+                // Panic (runaway guard) → fallback; a domain error propagates
+                // (use iferror for those — the two tiers stay orthogonal).
+                match self.evaluate(guarded, environment, locals, depth) {
+                    Ok(value) => Ok(value),
+                    Err(error) if error.is_panic() => {
+                        self.evaluate(fallback, environment, locals, depth)
+                    }
+                    Err(error) => Err(error),
+                }
             }
 
             Expression::Reduction {

@@ -139,6 +139,13 @@ impl Expression {
             } => {
                 format!("if({}, {}, {})", sub(condition), sub(then), sub(otherwise))
             }
+            Self::TryExpression(guarded) => format!("try({})", sub(guarded)),
+            Self::IfError { guarded, fallback } => {
+                format!("iferror({}, {})", sub(guarded), sub(fallback))
+            }
+            Self::IfPanic { guarded, fallback } => {
+                format!("ifpanic({}, {})", sub(guarded), sub(fallback))
+            }
             Self::Assignment { name, value } => format!("{name} = {}", sub(value)),
             Self::FunctionDefinition {
                 name,

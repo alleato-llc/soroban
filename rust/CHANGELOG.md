@@ -17,6 +17,11 @@ DMG.
 
 ### Added
 
+- **Error handling — `try`/`iferror`/`ifpanic` + a `Result` (`Ok`/`Err`) type**
+  (the Rust mirror of shared behavior, `spec/anzan/errors.feature` — see the
+  root changelog). A new `EngineError::Panic` tier (the call-depth/tail-iteration
+  and reduction-span guards), a `Value::Result` case, the three special forms,
+  and the Result constructors + combinators in `anzan/src/eval/functions/data.rs`.
 - **String tooling — `slice`, `split`, `charCode`/`fromCharCode`** (the Rust
   mirror of shared behavior, `spec/anzan/structures.feature` — see the root
   changelog). Four builtins in `anzan/src/eval/functions/data.rs`:

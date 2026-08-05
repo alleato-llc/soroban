@@ -222,6 +222,9 @@ impl Spreadsheet {
                 "a cell can't hold {} — read a field from it (e.g. .value)",
                 value.kind_name()
             )),
+            Value::Result(_) => CellDisplay::Error(
+                "a cell can't hold a Result — unwrap it (e.g. unwrapOr(try(…), 0))".to_string(),
+            ),
         }
     }
 

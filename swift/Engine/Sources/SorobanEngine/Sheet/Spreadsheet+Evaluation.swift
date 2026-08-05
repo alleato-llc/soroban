@@ -145,6 +145,8 @@ extension Spreadsheet {
             return .error("a cell can't hold a function — call it (e.g. =f(A:1))")
         case .host:
             return .error("a cell can't hold \(value.kindName) — read a field from it (e.g. .value)")
+        case .result:
+            return .error("a cell can't hold a Result — unwrap it (e.g. unwrapOr(try(…), 0))")
         }
     }
 

@@ -41,6 +41,8 @@ extension Value {
             throw EngineError.domainError(message: "toJson() can't serialize a function")
         case .host(let object):
             throw EngineError.domainError(message: "toJson() can't serialize a \(object.typeName)")
+        case .result:
+            throw EngineError.domainError(message: "toJson() can't serialize a Result")
         }
     }
 

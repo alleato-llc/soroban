@@ -93,6 +93,29 @@ extension Parser {
                 return .conditional(condition: arguments[0],
                                     then: arguments[1], else: arguments[2])
             }
+            if lowered == "try" {
+                // Special form: the guarded expression stays lazy so a raised
+                // error can be caught and reified into a Result.
+                guard arguments.count == 1 else {
+                    throw EngineError.parseError(
+                        message: "try expects (expression)", position: token.position)
+                }
+                return .tryExpression(arguments[0])
+            }
+            if lowered == "iferror" {
+                guard arguments.count == 2 else {
+                    throw EngineError.parseError(
+                        message: "iferror expects (expression, fallback)", position: token.position)
+                }
+                return .ifError(guarded: arguments[0], fallback: arguments[1])
+            }
+            if lowered == "ifpanic" {
+                guard arguments.count == 2 else {
+                    throw EngineError.parseError(
+                        message: "ifpanic expects (expression, fallback)", position: token.position)
+                }
+                return .ifPanic(guarded: arguments[0], fallback: arguments[1])
+            }
             return .call(name: name, arguments: arguments) // ∏(…) hits product()
 
         case .leftParen:

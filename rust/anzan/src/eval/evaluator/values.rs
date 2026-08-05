@@ -117,9 +117,9 @@ impl Evaluator<'_> {
 
         let (span, overflow) = upper.overflowing_sub(lower);
         if overflow || span >= 100_000 {
-            return Err(EngineError::domain(format!(
-                "{symbol} spans more than 100,000 terms"
-            )));
+            return Err(EngineError::Panic {
+                message: format!("{symbol} spans more than 100,000 terms"),
+            });
         }
 
         let mut total = identity;

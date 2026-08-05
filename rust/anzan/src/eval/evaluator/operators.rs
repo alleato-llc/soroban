@@ -89,7 +89,8 @@ impl Evaluator<'_> {
             | Value::FixedDecimal(_)
             | Value::Money(_)
             | Value::Grouped(_)
-            | Value::Function(_) => Err(EngineError::domain(format!(
+            | Value::Function(_)
+            | Value::Result(_) => Err(EngineError::domain(format!(
                 "{} can't be indexed",
                 base.kind_name()
             ))),

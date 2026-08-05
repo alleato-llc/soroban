@@ -53,6 +53,7 @@ fn json_text_at(value: &Value, pretty: bool, depth: usize) -> Result<String, Eng
             "toJson() can't serialize a {}",
             object.type_name()
         ))),
+        Value::Result(_) => Err(EngineError::domain("toJson() can't serialize a Result")),
     }
 }
 

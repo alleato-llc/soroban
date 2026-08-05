@@ -275,6 +275,7 @@ Every expression evaluates to one of:
 | fixed-width int | `Int32(255)`, `UInt8(255)` (or `Int(255, 32)`, `UInt(255, 8)`) | a bounded, checked integer — exact, but overflow is an error, not a wraparound ([FIXED-WIDTH.md](https://github.com/alleato-llc/soroban/blob/main/docs/FIXED-WIDTH.md)) |
 | fixed-precision decimal | `Decimal(10.5, 5, 2)`, `Decimal(0.5)`, `Decimal(0.5, 2)` | SQL DECIMAL(p,s) / money: rounds to `scale`, checked `precision` (≤ 1000), configurable rounding; short forms capture the value at max precision ([DECIMAL.md](https://github.com/alleato-llc/soroban/blob/main/docs/DECIMAL.md)) |
 | currency amount | `$10`, `€10` — canonically `Money(10, "USD")` | a first-class tagged number: the currency propagates through arithmetic (`$10 * 5%` → `$0.50`), mixing two currencies errors, `%` on money errors; echoes grouped at 2 decimals ([MODES.md](https://github.com/alleato-llc/soroban/blob/main/docs/MODES.md)) |
+| result | `Ok(4)`, `Err("division by zero")` | a Rust-style success/failure value — what `try` reifies a raised error into; read with `isOk`/`unwrap`/`unwrapOr` (§14) |
 | handle | *(no literal)* | an opaque, read-only host object — a `Workbook`, worksheet, or cell — navigated with `.` and `[]` (§12) |
 
 Structures are **immutable** — there is no element assignment; rebind the
@@ -294,6 +295,13 @@ numeric and raises a typed error otherwise.
 
 **Indexing is 0-based**, including strings: `arr[0]`, `"abc"[1]` → `"b"`,
 `[[1,2],[3,4]][1][0]` → `3`. Map access: `m.key` or `m["key"]`.
+
+**Text functions.** Beyond indexing, strings flow through the text builtins:
+`len` (length), `slice(s, start, end)` (a 0-based, end-exclusive sub-range — of
+arrays too), `split(s, sep)` (into an array of pieces), `concat` / `+` (join),
+`reverse`, and the `charCode(c)` / `fromCharCode(n)` pair (character ↔ Unicode
+code point, which makes characters comparable by range). Out-of-range `slice`
+indices are a loud error, like `[i]`. See `man` for each.
 
 ## 3. Operators and precedence
 
@@ -821,6 +829,40 @@ Notable guarantees: unknown names are reported (never guessed), comparison
 chains are rejected with a suggestion (`and(a < b, b < c)`), division by
 zero says so, and type errors name the offending type.
 
+### Recovering from errors — `try`, `iferror`, `ifpanic`
+
+By default an error is fatal — it halts the calculation. Three special forms
+recover from one instead, treating **errors as values**. Like `if()`, they take
+their guarded expression *unevaluated*, so a raised error can be caught rather
+than escaping first.
+
+Errors split into two tiers. **Domain errors** are expected failures — division
+by zero, an out-of-range index, a type mismatch, an unknown name. **Panics** are
+the runaway/sanity guards (§13): the call-depth limit, the tail-iteration limit,
+the reduction-span limit. The split is load-bearing — an ordinary error handler
+must not be able to defeat a runaway guard.
+
+- **`try(expr)`** reifies a raised *domain* error into a **`Result`** value —
+  `Ok(value)` on success, `Err(message)` on failure (a panic still propagates):
+  `try(2 + 2)` → `Ok(4)`, `try(1 / 0)` → `Err("division by zero")`. Since there
+  is no pattern matching, read a Result with the combinators: `isOk` / `isError`
+  (branch with `if`), `unwrap` (the value, or re-raises the error), `unwrapOr`
+  (the value, or a default), `unwrapErr` (the message). `Ok` / `Err` also
+  construct one directly.
+- **`iferror(expr, fallback)`** is the spreadsheet `IFERROR`: `expr`'s value, or
+  `fallback` on a domain error — `iferror(1 / 0, 0)` → `0`. The fallback stays
+  lazy (only evaluated on failure); a panic still propagates.
+- **`ifpanic(expr, fallback)`** is the deliberate isolation-boundary form —
+  it catches a **panic** and returns `fallback`. Ordinary `iferror`/`try` never
+  catch a panic, and `ifpanic` re-raises a plain domain error (the tiers stay
+  orthogonal). This is what would sandbox an interpreted program that might not
+  terminate.
+
+Recovery is always an ordinary expression — there are no exceptions, no `throw`,
+and no early return, so the pure, expression-only model is preserved. The full
+design (and the *astra* inspiration) is in
+[ERROR-HANDLING.md](https://github.com/alleato-llc/soroban/blob/main/docs/ERROR-HANDLING.md).
+
 ## Appendix: grammar sketch
 
 EBNF-ish; literals quoted, `{}` repetition, `[]` optional. Token-level rules
@@ -860,7 +902,7 @@ power       = postfix [ "^" unary ] ;                 (* right-assoc, signed exp
 postfix     = primary { "[" expression "]" | "." IDENT [ "(" [ argument { "," argument } ] ")" ] | "%" | "°" } ;
             (* ".name" is member access; ".name(args)" is a method call; trailing "%" is percent (× 0.01), trailing "°" degrees→radians (× π/180) *)
 primary     = NUMBER | STRING | CELLREF | NAMEREF | constant
-            | IDENT | qualname | call | reduction | conditional
+            | IDENT | qualname | call | reduction | conditional | recover
             | "(" expression ")" | array | map ;
 call        = IDENT "(" [ argument { "," argument } | namedargs ] ")" ;
 qualname    = TYPENAME "::" ( IDENT | TYPENAME ) { "::" ( IDENT | TYPENAME ) } ;  (* namespace member; "::" ≠ "." *)
@@ -870,6 +912,10 @@ range       = CELLREF ".." CELLREF ;
             (* CELLREF = ["$"] LETTER ":" ["$"] DIGITS — pins are copy-time
                data for fill/paste; evaluation ignores them *)
 conditional = "if" "(" expression "," expression "," expression ")" ;
+recover     = "try" "(" expression ")"                (* → Ok(v) / Err(msg) *)
+            | ( "iferror" | "ifpanic" ) "(" expression "," expression ")" ;
+            (* special forms: the guarded expression stays lazy; iferror/try
+               catch a DOMAIN error, ifpanic catches a PANIC (§14) *)
 reduction   = ("∑"|"∏") "_" IDENT "=" bound "^" bound "(" expression ")"
             | ("∑"|"∏") "(" argument { "," argument } ")" ;
 bound       = [ "-" ] ( NUMBER | IDENT | CELLREF | "(" expression ")" ) ;

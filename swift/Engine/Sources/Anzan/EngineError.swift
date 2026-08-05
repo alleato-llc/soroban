@@ -8,6 +8,10 @@ public enum EngineError: Error, Equatable, Sendable {
     case unknownFunction(name: String)
     case arityMismatch(function: String, expected: String, got: Int)
     case domainError(message: String)
+    /// A sanity-limit / runaway guard (call depth, tail iterations, reduction
+    /// span) — the "panic" tier. Recoverable only by `ifpanic`, never by
+    /// `iferror`/`try`, so an ordinary error handler can't defeat the guard.
+    case panic(message: String)
 }
 
 extension EngineError: CustomStringConvertible {
@@ -27,7 +31,16 @@ extension EngineError: CustomStringConvertible {
             return "\(function)() expects \(expected) argument\(expected == "1" ? "" : "s"), got \(got)"
         case .domainError(let message):
             return message
+        case .panic(let message):
+            return message
         }
+    }
+
+    /// True for the sanity-limit / runaway "panic" tier — the tier `iferror`
+    /// and `try` must NOT recover (only `ifpanic` does).
+    public var isPanic: Bool {
+        if case .panic = self { return true }
+        return false
     }
 
     /// Column to point a caret at, when the error is positional.

@@ -25,6 +25,18 @@ still suppresses all release workflows regardless of the paths it touches — se
 
 ### Added
 
+- **Error handling — `try`, `iferror`, `ifpanic`, and a `Result` (`Ok`/`Err`)
+  type** (`spec/anzan/errors.feature`; Swift, Rust, and the ts/wasm/site
+  engines). Errors become values: `try(expr)` reifies a raised **domain** error
+  into `Ok(value)` / `Err(message)`, and `iferror(expr, fallback)` is the
+  Excel-style shortcut. A hard **panic/error split** means the sanity-limit
+  guards (call depth, tail iterations, reduction span) are *panics* that
+  `iferror`/`try` never swallow — only the deliberate `ifpanic` does. Read a
+  Result with `isOk`/`isError`/`unwrap`/`unwrapOr`/`unwrapErr`. Recovery is an
+  expression (no exceptions, no early return), preserving Anzan's pure,
+  expression-only model — see
+  [docs/ERROR-HANDLING.md](docs/ERROR-HANDLING.md). Inspired by the sister
+  language *astra* ("all errors are values").
 - **String tooling — `slice`, `split`, and the `charCode`/`fromCharCode`
   pair** (`spec/anzan/structures.feature`; Swift, Rust, and the ts/wasm/site
   engines). `slice(value, start, end = len(value))` returns a 0-based,

@@ -57,6 +57,19 @@ pub enum Value {
     /// provides the implementations. Absent in hosts that don't inject any
     /// (the CLI).
     Host(Rc<dyn HostObject>),
+    /// A Rust-style `Result` — `Ok(value)` or `Err(message)`. Produced by
+    /// `try`/`iferror` reifying a raised DOMAIN error into a value, or by the
+    /// `Ok`/`Err` constructors directly. Recovery is by combinators
+    /// (`isOk`/`unwrap`/`unwrapOr`) since the language has no pattern matching.
+    /// `Box` breaks the `Value`↔`ResultValue` recursion.
+    Result(Box<ResultValue>),
+}
+
+/// `Ok` carries any value; `Err` carries the error's message string.
+#[derive(Clone, PartialEq)]
+pub enum ResultValue {
+    Ok(Value),
+    Err(String),
 }
 
 impl fmt::Debug for Value {
@@ -131,6 +144,7 @@ impl Value {
             Self::Money(m) => format!("a {}", m.type_name()),
             Self::Grouped(_) => "a grouped number".to_string(),
             Self::Host(object) => format!("a {}", object.type_name()),
+            Self::Result(_) => "a Result".to_string(),
         }
     }
 
@@ -181,7 +195,8 @@ impl Value {
             | Self::Map(_)
             | Self::Function(_)
             | Self::Record(_)
-            | Self::Host(_) => Err(EngineError::domain(format!(
+            | Self::Host(_)
+            | Self::Result(_) => Err(EngineError::domain(format!(
                 "{function}() works on numbers — got {}",
                 self.kind_name()
             ))),
@@ -244,6 +259,9 @@ impl PartialEq for Value {
             (Self::Number(a), Self::Grouped(b)) => a == b,
             (Self::Grouped(a), Self::Money(b)) => *a == b.value,
             (Self::Money(a), Self::Grouped(b)) => a.value == *b,
+            // Results compare structurally: Ok(x)==Ok(x), Err(m)==Err(m),
+            // never Ok==Err (ResultValue's derived PartialEq does exactly this).
+            (Self::Result(a), Self::Result(b)) => a == b,
             _ => false,
         }
     }
@@ -326,6 +344,12 @@ impl fmt::Display for Value {
             // number; the grouped `138,561` spelling is input sugar.
             Self::Grouped(n) => write!(f, "{n}"),
             Self::Host(object) => write!(f, "{}", object.description()),
+            // Constructor-call form — re-parses through the Ok/Err builtins to
+            // an equal value, exactly like a record or Money literal.
+            Self::Result(result) => match result.as_ref() {
+                ResultValue::Ok(value) => write!(f, "Ok({value})"),
+                ResultValue::Err(message) => write!(f, "Err({})", quoted(message)),
+            },
         }
     }
 }
@@ -344,7 +368,8 @@ impl Value {
             | Self::String(_)
             | Self::Function(_)
             | Self::Record(_)
-            | Self::Host(_) => self.to_string(),
+            | Self::Host(_)
+            | Self::Result(_) => self.to_string(),
             Self::Array(items) => {
                 let body: Vec<String> = items.iter().map(|i| i.display_description()).collect();
                 format!("[{}]", body.join(", "))
@@ -386,6 +411,10 @@ impl Value {
             Self::Host(_) => true,
             Self::Array(items) => items.iter().any(Value::contains_host),
             Self::Map(entries) => entries.iter().any(|e| e.value.contains_host()),
+            Self::Result(result) => match result.as_ref() {
+                ResultValue::Ok(value) => value.contains_host(),
+                ResultValue::Err(_) => false,
+            },
             Self::Number(_)
             | Self::String(_)
             | Self::Function(_)
