@@ -286,6 +286,33 @@ impl Evaluator<'_> {
                 Self::compare(*op, &lhs, &rhs)
             }
 
+            Expression::LogicalAnd(lhs_expr, rhs_expr) => {
+                // Short-circuit: a zero left decides the result; the right is
+                // never evaluated. Operands must be numbers (typed truthiness);
+                // result 1/0.
+                let lhs = self.evaluate(lhs_expr, environment, locals, depth)?;
+                if lhs.as_number("the left side of &&")?.is_zero() {
+                    return Ok(Value::bool(false));
+                }
+                let rhs = self.evaluate(rhs_expr, environment, locals, depth)?;
+                Ok(Value::bool(
+                    !rhs.as_number("the right side of &&")?.is_zero(),
+                ))
+            }
+
+            Expression::LogicalOr(lhs_expr, rhs_expr) => {
+                // Short-circuit: a nonzero left decides; the right is never
+                // evaluated.
+                let lhs = self.evaluate(lhs_expr, environment, locals, depth)?;
+                if !lhs.as_number("the left side of ||")?.is_zero() {
+                    return Ok(Value::bool(true));
+                }
+                let rhs = self.evaluate(rhs_expr, environment, locals, depth)?;
+                Ok(Value::bool(
+                    !rhs.as_number("the right side of ||")?.is_zero(),
+                ))
+            }
+
             Expression::Conditional {
                 condition,
                 then,

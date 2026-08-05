@@ -117,6 +117,12 @@ pub(crate) fn operators() -> Vec<FunctionDoc> {
             &["2 < 3", "0.1 + 0.2 == 0.3"],
         ),
         doc(
+            "logical",
+            "a && b   ·   a || b",
+            "SHORT-CIRCUIT logical AND / OR — the right side is skipped when the left already decides, so `x != 0 && 100/x > 5` is safe. Both operands must be numbers; result is 1/0. Bind looser than comparison (a < b && c < d groups right), && tighter than ||. Distinct from the strict, variadic, first-class and()/or() functions — and from Programmer-mode bitwise & / |.",
+            &["1 < 2 && 3 < 4", "0 && 1 / 0", "1 || 0"],
+        ),
+        doc(
             "assignment",
             "x = expr   ·   f(a, b) = expr",
             "Variables and custom functions. Functions compose and may recurse (via if); parameters shadow globals; built-in names are protected. Both are saved in workbooks.",

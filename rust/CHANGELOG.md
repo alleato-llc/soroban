@@ -17,6 +17,14 @@ DMG.
 
 ### Added
 
+- **Short-circuit `&&` / `||` operators** (the Rust mirror of shared behavior,
+  `spec/anzan/logic.feature` — see the root changelog). New `LogicalAnd`/
+  `LogicalOr` tokens + AST variants, two precedence bands below comparison, and
+  short-circuit evaluation returning 1/0 with typed-truthiness operands. `and`/
+  `or` functions unchanged.
+- **`chars(text)` builtin** (the Rust mirror of shared behavior,
+  `spec/anzan/structures.feature` — see the root changelog). Explodes a string
+  into an array of its one-character strings (`anzan/src/eval/functions/data.rs`).
 - **Error handling — `try`/`iferror`/`ifpanic` + a `Result` (`Ok`/`Err`) type**
   (the Rust mirror of shared behavior, `spec/anzan/errors.feature` — see the
   root changelog). A new `EngineError::Panic` tier (the call-depth/tail-iteration

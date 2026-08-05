@@ -164,13 +164,19 @@ stay out of the registry per the design rules.)
 
 Not a commitment — the shape a build would take:
 
-1. **Enablers** — add the three string builtins (spec + Swift + Rust + docs).
-   ✅ **Done** — `slice`, `split`, `charCode`/`fromCharCode` shipped.
+1. **Enablers** — add the string builtins (spec + Swift + Rust + docs).
+   ✅ **Done** — `slice`, `split`, `charCode`/`fromCharCode`, plus `chars`
+   (Phase 1.5: explode a string to an O(1)-indexable array — the scanner's
+   backbone) and the short-circuit `&&`/`||` operators (guard ergonomics).
 2. **Values & AST as data** — `data` types (or plain maps) for tokens, AST
-   nodes, and runtime values; errors-as-values (`data Err`).
+   nodes, and runtime values; errors-as-values (the real `Result`/`Err`).
+   ✅ **Done for the lexer** — `data Token { kind, text, pos }`, `Result` errors.
 3. **Lexer in Anzan** — `lex(source) -> [Token]`.
+   ✅ **Done** — [`selfhost/lexer.anzan`](../selfhost/lexer.anzan): a
+   tail-recursive index-thread scanner over `chars(source)` for the arithmetic
+   subset, returning `Ok([Token])` / `Err(msg)`. Runs identically on both engines.
 4. **Parser in Anzan** — recursive descent producing the AST records; begin with
-   the arithmetic + call + `if` + lambda subset.
+   the arithmetic + call + `if` + lambda subset. ← next
 5. **Evaluator in Anzan** — `eval(ast, env) -> Value`, threading an immutable
    environment map, inheriting host arithmetic.
 6. **Differential verification** — over a corpus of expressions, assert

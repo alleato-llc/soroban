@@ -17,6 +17,14 @@ The GitHub Release for each tag is the point of truth for the signed, notarized
 
 ### Added
 
+- **Short-circuit `&&` / `||` operators** (shared behavior,
+  `spec/anzan/logic.feature` — see the root changelog). New `logicalAnd`/
+  `logicalOr` tokens (lexer `twoChar`), `Expression` cases, two precedence bands
+  below comparison (`Parser+Expressions`), and short-circuit evaluation with
+  typed-truthiness operands returning 1/0. `and`/`or` functions unchanged.
+- **`chars(text)` builtin** (shared behavior, `spec/anzan/structures.feature` —
+  see the root changelog). Explodes a string into an array of its one-character
+  strings (`Functions/DataFunctions.swift`).
 - **Error handling — `try`/`iferror`/`ifpanic` + a `Result` (`Ok`/`Err`) type**
   (shared behavior, `spec/anzan/errors.feature` — see the root changelog). A new
   `.panic` `EngineError` tier (the call-depth/tail-iteration and reduction-span

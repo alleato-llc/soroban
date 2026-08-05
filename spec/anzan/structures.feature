@@ -34,6 +34,10 @@ Feature: Strings, arrays, maps, and the functions that work them
       | charCode("A")                         | 65              |
       | fromCharCode(65)                      | "A"             |
       | fromCharCode(charCode("z"))           | "z"             |
+      | chars("abc")                          | ["a", "b", "c"] |
+      | chars("")                             | []              |
+      | len(chars("hello"))                   | 5               |
+      | chars("hello")[1]                     | "e"             |
       | [[1, 2], [3, 4]][1][0]                | 3               |
       | {a: [1, 2]}.a[1]                      | 2               |
       | [1, 2] == [1, 2]                      | 1               |
@@ -57,6 +61,7 @@ Feature: Strings, arrays, maps, and the functions that work them
       | split("abc", "") | non-empty separator  |
       | charCode("ab")   | single character     |
       | fromCharCode(-1) | valid character      |
+      | chars(5)         | works on strings     |
 
   # charCode turns unordered characters into comparable numbers, so a lexer
   # can classify digits/letters by range instead of an equality table. This is

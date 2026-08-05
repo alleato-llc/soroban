@@ -54,6 +54,10 @@ extension Expression {
             return "(\(sub(lhs)) \(op.rawValue) \(sub(rhs)))"
         case .comparison(let op, let lhs, let rhs):
             return "(\(sub(lhs)) \(op.rawValue) \(sub(rhs)))"
+        case .logicalAnd(let lhs, let rhs):
+            return "(\(sub(lhs)) && \(sub(rhs)))"
+        case .logicalOr(let lhs, let rhs):
+            return "(\(sub(lhs)) || \(sub(rhs)))"
         case .call(let name, let arguments):
             // Programmer mode re-spells the canonical bitwise/mod calls as infix.
             if mode == .programmer, name.lowercased() == "bitnot", arguments.count == 1 {

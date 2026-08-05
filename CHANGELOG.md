@@ -25,6 +25,19 @@ still suppresses all release workflows regardless of the paths it touches — se
 
 ### Added
 
+- **Short-circuit logical operators `&&` and `||`** (`spec/anzan/logic.feature`;
+  Swift, Rust, and the ts/wasm/site engines). `a && b` / `a || b` evaluate the
+  right side only when the left hasn't already decided, so `x != 0 && 100/x > 5`
+  is safe; both operands must be numbers (typed truthiness) and the result is
+  1/0. They bind looser than comparison — a clean replacement for the rejected
+  `a < b < c` (write `a < b && b < c`) — with `&&` tighter than `||`, in every
+  mode. The *lazy* complement to the strict, variadic, first-class `and()`/`or()`
+  functions, and distinct from the Programmer-mode *bitwise* `&`/`|`.
+- **`chars(text)` — explode a string into a character array**
+  (`spec/anzan/structures.feature`; Swift, Rust, and the ts/wasm/site engines).
+  `chars("abc")` → `["a", "b", "c"]` — the O(1)-indexable character array for
+  scanning text, and the enabler for a self-hosted Anzan lexer
+  ([docs/SELF-HOSTING.md](docs/SELF-HOSTING.md) Phase 3).
 - **Error handling — `try`, `iferror`, `ifpanic`, and a `Result` (`Ok`/`Err`)
   type** (`spec/anzan/errors.feature`; Swift, Rust, and the ts/wasm/site
   engines). Errors become values: `try(expr)` reifies a raised **domain** error

@@ -256,6 +256,21 @@ struct Evaluator {
             let rhs = try evaluate(rhsExpr, in: environment, locals: locals, depth: depth)
             return try compare(op, lhs, rhs)
 
+        case .logicalAnd(let lhsExpr, let rhsExpr):
+            // Short-circuit: a zero left decides the result; the right is never
+            // evaluated. Operands must be numbers (typed truthiness); result 1/0.
+            let lhs = try evaluate(lhsExpr, in: environment, locals: locals, depth: depth)
+            if try lhs.asNumber(for: "the left side of &&").isZero { return .bool(false) }
+            let rhs = try evaluate(rhsExpr, in: environment, locals: locals, depth: depth)
+            return .bool(!(try rhs.asNumber(for: "the right side of &&").isZero))
+
+        case .logicalOr(let lhsExpr, let rhsExpr):
+            // Short-circuit: a nonzero left decides; the right is never evaluated.
+            let lhs = try evaluate(lhsExpr, in: environment, locals: locals, depth: depth)
+            if try !lhs.asNumber(for: "the left side of ||").isZero { return .bool(true) }
+            let rhs = try evaluate(rhsExpr, in: environment, locals: locals, depth: depth)
+            return .bool(!(try rhs.asNumber(for: "the right side of ||").isZero))
+
         case .conditional(let conditionExpr, let thenExpr, let elseExpr):
             let condition = try evaluate(conditionExpr, in: environment, locals: locals, depth: depth)
             // Truthiness: nonzero is true. Only the taken branch evaluates.

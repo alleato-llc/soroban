@@ -39,6 +39,11 @@ public indirect enum Expression: Equatable, Sendable {
                    lower: Expression, upper: Expression, body: Expression)
     /// `a < b` etc. — evaluates to 1 (true) or 0 (false).
     case comparison(ComparisonOperator, Expression, Expression)
+    /// `a && b` / `a || b` — SHORT-CIRCUIT logical operators (all modes). Like
+    /// `if`, the right side is left unevaluated when the left already decides;
+    /// both operands must be numbers, and the result is 1/0.
+    case logicalAnd(Expression, Expression)
+    case logicalOr(Expression, Expression)
     /// `if(cond, then, else)` — a special form: only the taken branch is
     /// evaluated, so the other may divide by zero or recurse.
     case conditional(condition: Expression, then: Expression, else: Expression)
@@ -203,6 +208,8 @@ extension Expression {
             return lower.containsCellReference || upper.containsCellReference
                 || body.containsCellReference
         case .comparison(_, let lhs, let rhs):
+            return lhs.containsCellReference || rhs.containsCellReference
+        case .logicalAnd(let lhs, let rhs), .logicalOr(let lhs, let rhs):
             return lhs.containsCellReference || rhs.containsCellReference
         case .conditional(let condition, let then, let other):
             return condition.containsCellReference || then.containsCellReference

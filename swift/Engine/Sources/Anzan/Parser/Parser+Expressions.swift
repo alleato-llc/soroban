@@ -12,6 +12,32 @@ extension Parser {
         if let lambda = try lambdaExpression() {
             return lambda
         }
+        return try logicalOr()
+    }
+
+    /// `||` — loosest short-circuit band, below `&&` and comparison. Left-assoc.
+    mutating func logicalOr() throws(EngineError) -> Expression {
+        var lhs = try logicalAnd()
+        while case .logicalOr = current.kind {
+            _ = advance()
+            lhs = .logicalOr(lhs, try logicalAnd())
+        }
+        return lhs
+    }
+
+    /// `&&` — binds tighter than `||`, looser than comparison. Left-assoc.
+    mutating func logicalAnd() throws(EngineError) -> Expression {
+        var lhs = try compareOperand()
+        while case .logicalAnd = current.kind {
+            _ = advance()
+            lhs = .logicalAnd(lhs, try compareOperand())
+        }
+        return lhs
+    }
+
+    /// A single comparison: `additive (op additive)?`. Non-chaining — `a < b < c`
+    /// is rejected (use `a < b && b < c`). Sits below `&&`/`||`.
+    mutating func compareOperand() throws(EngineError) -> Expression {
         let lhs = try bitwiseOr()
         guard let op = comparisonOperator(for: current.kind) else { return lhs }
         _ = advance()
