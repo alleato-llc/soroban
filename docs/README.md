@@ -41,6 +41,8 @@ shared; implementation details live in the ecosystem docs.
   documented in its ecosystem docs.) *(ANZAN §4)*
 - **[STDLIB.md](STDLIB.md)** — a standard library of Anzan-written namespace
   modules. A design note, **captured for later, not planned**.
+- **[SELF-HOSTING.md](SELF-HOSTING.md)** — what it would take to write Anzan's
+  interpreter *in Anzan*. A feasibility note: **a subset proof, not a runtime**.
 
 ## Interchange format
 

@@ -5,6 +5,7 @@
 //! functions, these do NOT flatten array arguments (len([1, 2]) must see the
 //! array, not two numbers).
 
+use crate::eval::evaluator::require_int;
 use crate::eval::json::{json_text, JsonParser};
 use crate::eval::registry::{Applier, BuiltinFunction, FunctionCategory, Implementation};
 use crate::eval::value::Value;
@@ -149,6 +150,42 @@ pub(crate) fn list() -> Vec<BuiltinFunction> {
             examples: &["reverse([1, 2, 3])", "reverse(\"abc\")"],
             arity: 1..=1,
             implementation: Implementation::Values(reverse),
+        },
+        BuiltinFunction {
+            name: "slice",
+            category: FunctionCategory::Data,
+            signature: "slice(value, start, end = len(value))",
+            summary: "A sub-range of an array or string: elements from `start` (0-based, inclusive) up to `end` (exclusive). `end` defaults to the length, so slice(x, n) runs to the end. Negative or out-of-range indices are an error.",
+            examples: &["slice(\"hello\", 1, 4)", "slice(\"hello\", 2)", "slice([1, 2, 3, 4], 1, 3)"],
+            arity: 2..=3,
+            implementation: Implementation::Values(slice),
+        },
+        BuiltinFunction {
+            name: "split",
+            category: FunctionCategory::Data,
+            signature: "split(text, separator)",
+            summary: "Splits a string on every occurrence of `separator`, returning an array of pieces. A separator that never matches yields the whole string as one element; an empty separator is an error.",
+            examples: &["split(\"a,b,c\", \",\")", "split(\"2026-08-04\", \"-\")"],
+            arity: 2..=2,
+            implementation: Implementation::Values(split),
+        },
+        BuiltinFunction {
+            name: "charCode",
+            category: FunctionCategory::Data,
+            signature: "charCode(char)",
+            summary: "The Unicode code point of a single-character string, as a number — the inverse of fromCharCode. Makes characters comparable, so a lexer can test ranges: charCode(c) >= charCode(\"0\").",
+            examples: &["charCode(\"A\")", "charCode(\"z\") - charCode(\"a\")"],
+            arity: 1..=1,
+            implementation: Implementation::Values(char_code),
+        },
+        BuiltinFunction {
+            name: "fromCharCode",
+            category: FunctionCategory::Data,
+            signature: "fromCharCode(code)",
+            summary: "The one-character string for a Unicode code point — the inverse of charCode. A code point that isn't a valid character is an error.",
+            examples: &["fromCharCode(65)", "fromCharCode(charCode(\"a\") + 1)"],
+            arity: 1..=1,
+            implementation: Implementation::Values(from_char_code),
         },
         BuiltinFunction {
             name: "seq",
@@ -407,6 +444,112 @@ fn reverse(arguments: &[Value]) -> Result<Value, EngineError> {
         other => Err(EngineError::domain(format!(
             "reverse() works on arrays and strings, got {}",
             other.kind_name()
+        ))),
+    }
+}
+
+fn slice(arguments: &[Value]) -> Result<Value, EngineError> {
+    let start = require_int(&arguments[1].as_number("slice start")?, "slice start")?;
+    match &arguments[0] {
+        Value::Array(items) => {
+            let end = if arguments.len() > 2 {
+                require_int(&arguments[2].as_number("slice end")?, "slice end")?
+            } else {
+                items.len() as i64
+            };
+            let (lo, hi) = slice_bounds(start, end, items.len(), "element")?;
+            Ok(Value::Array(items[lo..hi].to_vec()))
+        }
+        Value::String(text) => {
+            let characters: Vec<char> = text.chars().collect();
+            let end = if arguments.len() > 2 {
+                require_int(&arguments[2].as_number("slice end")?, "slice end")?
+            } else {
+                characters.len() as i64
+            };
+            let (lo, hi) = slice_bounds(start, end, characters.len(), "character")?;
+            Ok(Value::String(characters[lo..hi].iter().collect()))
+        }
+        other => Err(EngineError::domain(format!(
+            "slice() works on arrays and strings, got {}",
+            other.kind_name()
+        ))),
+    }
+}
+
+/// Validates a 0-based, end-exclusive slice against a container's length,
+/// raising the language's usual out-of-range error (mirrors `[i]`).
+fn slice_bounds(
+    start: i64,
+    end: i64,
+    count: usize,
+    unit: &str,
+) -> Result<(usize, usize), EngineError> {
+    let n = count as i64;
+    if start < 0 || start > n {
+        return Err(EngineError::domain(format!(
+            "slice start {start} is out of range ({count} {unit}{})",
+            if count == 1 { "" } else { "s" }
+        )));
+    }
+    if end < start || end > n {
+        return Err(EngineError::domain(format!(
+            "slice end {end} is out of range ({count} {unit}{})",
+            if count == 1 { "" } else { "s" }
+        )));
+    }
+    Ok((start as usize, end as usize))
+}
+
+fn split(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::String(text) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "split() works on strings, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    let Value::String(separator) = &arguments[1] else {
+        return Err(EngineError::domain(format!(
+            "split()'s separator is a string, got {}",
+            arguments[1].kind_name()
+        )));
+    };
+    if separator.is_empty() {
+        return Err(EngineError::domain("split() needs a non-empty separator"));
+    }
+    Ok(Value::Array(
+        text.split(separator.as_str())
+            .map(|piece| Value::String(piece.to_string()))
+            .collect(),
+    ))
+}
+
+fn char_code(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::String(text) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "charCode() works on strings, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    let mut chars = text.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) => Ok(Value::Number(BigDecimal::from_int(c as u32 as i64))),
+        _ => Err(EngineError::domain(format!(
+            "charCode() needs a single character, got a {}-character string",
+            text.chars().count()
+        ))),
+    }
+}
+
+fn from_char_code(arguments: &[Value]) -> Result<Value, EngineError> {
+    let code = require_int(
+        &arguments[0].as_number("fromCharCode's code")?,
+        "fromCharCode's code",
+    )?;
+    match u32::try_from(code).ok().and_then(char::from_u32) {
+        Some(c) => Ok(Value::String(c.to_string())),
+        None => Err(EngineError::domain(format!(
+            "fromCharCode({code}) is not a valid character code"
         ))),
     }
 }

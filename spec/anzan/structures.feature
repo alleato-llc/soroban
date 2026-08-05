@@ -22,6 +22,18 @@ Feature: Strings, arrays, maps, and the functions that work them
       | "Q" + 1                               | "Q1"            |
       | "a" + "b" + "c"                       | "abc"           |
       | "abc"[0]                              | "a"             |
+      | slice("hello", 0, 2)                  | "he"            |
+      | slice("hello", 2)                     | "llo"           |
+      | slice("hello", 1, 4)                  | "ell"           |
+      | slice("hello", 0, len("hello"))       | "hello"         |
+      | slice([1, 2, 3, 4], 1, 3)             | [2, 3]          |
+      | slice([1, 2, 3, 4], 2)                | [3, 4]          |
+      | split("a,b,c", ",")                   | ["a", "b", "c"] |
+      | split("nosep", ",")                   | ["nosep"]       |
+      | len(split("a,b,c", ","))              | 3               |
+      | charCode("A")                         | 65              |
+      | fromCharCode(65)                      | "A"             |
+      | fromCharCode(charCode("z"))           | "z"             |
       | [[1, 2], [3, 4]][1][0]                | 3               |
       | {a: [1, 2]}.a[1]                      | 2               |
       | [1, 2] == [1, 2]                      | 1               |
@@ -40,6 +52,20 @@ Feature: Strings, arrays, maps, and the functions that work them
       | sum(["a"])       | works on numbers     |
       | "a" * 2          | expected a number    |
       | {a: 1, a: 2}     | duplicate key        |
+      | slice("abc", 0, 9) | out of range       |
+      | slice("abc", -1, 2) | out of range      |
+      | split("abc", "") | non-empty separator  |
+      | charCode("ab")   | single character     |
+      | fromCharCode(-1) | valid character      |
+
+  # charCode turns unordered characters into comparable numbers, so a lexer
+  # can classify digits/letters by range instead of an equality table. This is
+  # the piece that makes a self-hosted Anzan lexer tractable (docs/SELF-HOSTING.md).
+  Scenario: charCode enables ordered character-class tests
+    When I calculate "and(charCode("5") >= charCode("0"), charCode("5") <= charCode("9"))"
+    Then the result is "1"
+    When I calculate "and(charCode("x") >= charCode("0"), charCode("x") <= charCode("9"))"
+    Then the result is "0"
 
   Scenario: Filter and reduce shape data like a user thinks
     When I calculate "filter(x -> x > 1, [1, 2, 3])"

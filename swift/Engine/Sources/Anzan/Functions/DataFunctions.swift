@@ -1,3 +1,5 @@
+import Foundation
+
 /// Structure & text functions — the Value-aware builtins. Unlike numeric
 /// functions, these do NOT flatten array arguments (len([1, 2]) must see the
 /// array, not two numbers).
@@ -288,6 +290,93 @@ let dataFunctions: [BuiltinFunction] = [
         }),
 
     BuiltinFunction(
+        name: "slice",
+        category: .data,
+        signature: "slice(value, start, end = len(value))",
+        summary: "A sub-range of an array or string: elements from `start` (0-based, inclusive) up to `end` (exclusive). `end` defaults to the length, so slice(x, n) runs to the end. Negative or out-of-range indices are an error.",
+        examples: ["slice(\"hello\", 1, 4)", "slice(\"hello\", 2)", "slice([1, 2, 3, 4], 1, 3)"],
+        arity: 2...3,
+        applyValues: { arguments in
+            let start = try requireInt(arguments[1].asNumber(for: "slice start"), "slice start")
+            switch arguments[0] {
+            case .array(let items):
+                let end = arguments.count > 2
+                    ? try requireInt(arguments[2].asNumber(for: "slice end"), "slice end")
+                    : items.count
+                let range = try sliceBounds(start: start, end: end, count: items.count, unit: "element")
+                return .array(Array(items[range]))
+            case .string(let text):
+                let characters = Array(text)
+                let end = arguments.count > 2
+                    ? try requireInt(arguments[2].asNumber(for: "slice end"), "slice end")
+                    : characters.count
+                let range = try sliceBounds(start: start, end: end, count: characters.count, unit: "character")
+                return .string(String(characters[range]))
+            default:
+                throw EngineError.domainError(
+                    message: "slice() works on arrays and strings, got \(arguments[0].kindName)")
+            }
+        }),
+
+    BuiltinFunction(
+        name: "split",
+        category: .data,
+        signature: "split(text, separator)",
+        summary: "Splits a string on every occurrence of `separator`, returning an array of pieces. A separator that never matches yields the whole string as one element; an empty separator is an error.",
+        examples: ["split(\"a,b,c\", \",\")", "split(\"2026-08-04\", \"-\")"],
+        arity: 2...2,
+        applyValues: { arguments in
+            guard case .string(let text) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "split() works on strings, got \(arguments[0].kindName)")
+            }
+            guard case .string(let separator) = arguments[1] else {
+                throw EngineError.domainError(
+                    message: "split()'s separator is a string, got \(arguments[1].kindName)")
+            }
+            guard !separator.isEmpty else {
+                throw EngineError.domainError(message: "split() needs a non-empty separator")
+            }
+            return .array(text.components(separatedBy: separator).map(Value.string))
+        }),
+
+    BuiltinFunction(
+        name: "charCode",
+        category: .data,
+        signature: "charCode(char)",
+        summary: "The Unicode code point of a single-character string, as a number — the inverse of fromCharCode. Makes characters comparable, so a lexer can test ranges: charCode(c) >= charCode(\"0\").",
+        examples: ["charCode(\"A\")", "charCode(\"z\") - charCode(\"a\")"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .string(let text) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "charCode() works on strings, got \(arguments[0].kindName)")
+            }
+            let scalars = Array(text.unicodeScalars)
+            guard scalars.count == 1 else {
+                throw EngineError.domainError(
+                    message: "charCode() needs a single character, got a \(scalars.count)-character string")
+            }
+            return .number(BigDecimal(Int(scalars[0].value)))
+        }),
+
+    BuiltinFunction(
+        name: "fromCharCode",
+        category: .data,
+        signature: "fromCharCode(code)",
+        summary: "The one-character string for a Unicode code point — the inverse of charCode. A code point that isn't a valid character is an error.",
+        examples: ["fromCharCode(65)", "fromCharCode(charCode(\"a\") + 1)"],
+        arity: 1...1,
+        applyValues: { arguments in
+            let code = try requireInt(arguments[0].asNumber(for: "fromCharCode's code"), "fromCharCode's code")
+            guard code >= 0, code <= 0x10FFFF, let scalar = Unicode.Scalar(UInt32(code)) else {
+                throw EngineError.domainError(
+                    message: "fromCharCode(\(code)) is not a valid character code")
+            }
+            return .string(String(scalar))
+        }),
+
+    BuiltinFunction(
         name: "seq",
         category: .data,
         signature: "seq(from, to, step = 1)",
@@ -318,3 +407,17 @@ let dataFunctions: [BuiltinFunction] = [
             return .array(values)
         }),
 ]
+
+/// Validates a 0-based, end-exclusive slice against a container's length,
+/// raising the language's usual out-of-range error (mirrors `[i]`).
+private func sliceBounds(start: Int, end: Int, count: Int, unit: String) throws -> Range<Int> {
+    guard start >= 0, start <= count else {
+        throw EngineError.domainError(
+            message: "slice start \(start) is out of range (\(count) \(unit)\(count == 1 ? "" : "s"))")
+    }
+    guard end >= start, end <= count else {
+        throw EngineError.domainError(
+            message: "slice end \(end) is out of range (\(count) \(unit)\(count == 1 ? "" : "s"))")
+    }
+    return start..<end
+}

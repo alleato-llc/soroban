@@ -17,6 +17,13 @@ The GitHub Release for each tag is the point of truth for the signed, notarized
 
 ### Added
 
+- **String tooling — `slice`, `split`, `charCode`/`fromCharCode`** (shared
+  behavior, `spec/anzan/structures.feature` — see the root changelog). Four
+  builtins in `Engine/Sources/Anzan/Functions/DataFunctions.swift`:
+  `slice(value, start, end = len(value))` (dual array/string, 0-based
+  end-exclusive, loud out-of-range errors via a shared `sliceBounds` helper),
+  `split(text, separator)`, and the `charCode`/`fromCharCode` Unicode
+  code-point pair.
 - **Scientific mode + the `°` degree literal; finance mode retired.**
   `LanguageMode` is now the standard trio — normal / **scientific** /
   programmer. Scientific keeps Normal's grammar and changes only the echo of

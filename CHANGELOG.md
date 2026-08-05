@@ -25,6 +25,17 @@ still suppresses all release workflows regardless of the paths it touches — se
 
 ### Added
 
+- **String tooling — `slice`, `split`, and the `charCode`/`fromCharCode`
+  pair** (`spec/anzan/structures.feature`; Swift, Rust, and the ts/wasm/site
+  engines). `slice(value, start, end = len(value))` returns a 0-based,
+  end-exclusive sub-range of an array **or** a string (negative/out-of-range
+  indices are a loud error, exactly like `[i]`); `split(text, separator)` cuts
+  a string into an array of pieces (empty separator errors); and
+  `charCode(char)` / `fromCharCode(code)` convert between a single character
+  and its Unicode code point, making characters comparable for ordered
+  class tests. First landed step of the self-hosting roadmap — it turns the
+  Anzan lexer from "brutal" into ordinary recursive code
+  ([docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)).
 - **Scientific mode — the standard calculator trio (normal / scientific /
   programmer) — and the `°` degree literal** (`spec/anzan/modes.feature`,
   `spec/anzan/mathematics.feature`; Swift, Rust, and the ts/wasm/site

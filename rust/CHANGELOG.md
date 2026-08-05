@@ -17,6 +17,13 @@ DMG.
 
 ### Added
 
+- **String tooling — `slice`, `split`, `charCode`/`fromCharCode`** (the Rust
+  mirror of shared behavior, `spec/anzan/structures.feature` — see the root
+  changelog). Four builtins in `anzan/src/eval/functions/data.rs`:
+  `slice(value, start, end = len(value))` (dual array/string, 0-based
+  end-exclusive, loud out-of-range errors via a shared `slice_bounds` helper),
+  `split(text, separator)`, and the `charCode`/`fromCharCode` Unicode
+  code-point pair.
 - **Scientific mode + the `°` degree literal; finance mode retired** (the
   Rust mirror of the Swift-side change — shared behavior, see the root
   changelog). `LanguageMode` is now the standard trio — normal /
