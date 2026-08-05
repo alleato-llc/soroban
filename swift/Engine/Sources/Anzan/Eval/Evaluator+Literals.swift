@@ -65,7 +65,7 @@ extension Evaluator {
 
         let (span, overflow) = upper.subtractingReportingOverflow(lower)
         guard !overflow, span < 100_000 else {
-            throw EngineError.domainError(message: "\(symbol) spans more than 100,000 terms")
+            throw EngineError.panic(message: "\(symbol) spans more than 100,000 terms")
         }
 
         var total = identity

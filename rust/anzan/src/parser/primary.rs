@@ -118,6 +118,43 @@ impl Parser {
                         otherwise: Box::new(args.next().expect("checked len")),
                     });
                 }
+                if lowered == "try" {
+                    // Special form: the guarded expression stays lazy so a
+                    // raised error can be caught and reified into a Result.
+                    if arguments.len() != 1 {
+                        return Err(parse_error("try expects (expression)", token_position));
+                    }
+                    let mut args = arguments.into_iter();
+                    return Ok(Expression::TryExpression(Box::new(
+                        args.next().expect("checked len"),
+                    )));
+                }
+                if lowered == "iferror" {
+                    if arguments.len() != 2 {
+                        return Err(parse_error(
+                            "iferror expects (expression, fallback)",
+                            token_position,
+                        ));
+                    }
+                    let mut args = arguments.into_iter();
+                    return Ok(Expression::IfError {
+                        guarded: Box::new(args.next().expect("checked len")),
+                        fallback: Box::new(args.next().expect("checked len")),
+                    });
+                }
+                if lowered == "ifpanic" {
+                    if arguments.len() != 2 {
+                        return Err(parse_error(
+                            "ifpanic expects (expression, fallback)",
+                            token_position,
+                        ));
+                    }
+                    let mut args = arguments.into_iter();
+                    return Ok(Expression::IfPanic {
+                        guarded: Box::new(args.next().expect("checked len")),
+                        fallback: Box::new(args.next().expect("checked len")),
+                    });
+                }
                 // ∏(…) hits product().
                 Ok(Expression::Call { name, arguments })
             }

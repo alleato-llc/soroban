@@ -82,7 +82,7 @@ extension Evaluator {
                                                 got: arguments.count)
             }
             guard depth < Self.maxCallDepth, iterations < Self.maxTailIterations else {
-                throw EngineError.domainError(message:
+                throw EngineError.panic(message:
                     "function calls nested too deeply — if \(function.name)() is recursive, "
                     + "check its base case — e.g. factorial is "
                     + "fact2(n) = if(n <= 1, 1, n * fact2(n - 1)), "

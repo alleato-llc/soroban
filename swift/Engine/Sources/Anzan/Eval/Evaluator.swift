@@ -263,6 +263,33 @@ struct Evaluator {
                 ? elseExpr : thenExpr
             return try evaluate(branch, in: environment, locals: locals, depth: depth)
 
+        case .tryExpression(let guarded):
+            // Reify a raised DOMAIN error into a Result. A panic (runaway
+            // guard) is NOT caught — it propagates so the guard holds.
+            do {
+                let value = try evaluate(guarded, in: environment, locals: locals, depth: depth)
+                return .result(.ok(value))
+            } catch let error as EngineError where !error.isPanic {
+                return .result(.err(error.description))
+            }
+
+        case .ifError(let guardedExpr, let fallbackExpr):
+            // Domain error → fallback (kept lazy); a panic propagates.
+            do {
+                return try evaluate(guardedExpr, in: environment, locals: locals, depth: depth)
+            } catch let error as EngineError where !error.isPanic {
+                return try evaluate(fallbackExpr, in: environment, locals: locals, depth: depth)
+            }
+
+        case .ifPanic(let guardedExpr, let fallbackExpr):
+            // Panic (runaway guard) → fallback; a domain error propagates
+            // (use iferror for those — the two tiers stay orthogonal).
+            do {
+                return try evaluate(guardedExpr, in: environment, locals: locals, depth: depth)
+            } catch let error as EngineError where error.isPanic {
+                return try evaluate(fallbackExpr, in: environment, locals: locals, depth: depth)
+            }
+
         case .reduction(let operation, let index, let lowerExpr, let upperExpr, let bodyExpr):
             return try reduce(operation, index: index, lowerExpr: lowerExpr,
                               upperExpr: upperExpr, bodyExpr: bodyExpr,

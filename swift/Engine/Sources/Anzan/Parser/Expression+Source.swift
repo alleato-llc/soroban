@@ -65,6 +65,12 @@ extension Expression {
             return "\(name)(\(arguments.map(sub).joined(separator: ", ")))"
         case .conditional(let condition, let then, let otherwise):
             return "if(\(sub(condition)), \(sub(then)), \(sub(otherwise)))"
+        case .tryExpression(let guarded):
+            return "try(\(sub(guarded)))"
+        case .ifError(let guarded, let fallback):
+            return "iferror(\(sub(guarded)), \(sub(fallback)))"
+        case .ifPanic(let guarded, let fallback):
+            return "ifpanic(\(sub(guarded)), \(sub(fallback)))"
         case .assignment(let name, let value):
             return "\(name) = \(sub(value))"
         case .functionDefinition(let name, let parameters, let body):

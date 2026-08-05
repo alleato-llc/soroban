@@ -48,6 +48,19 @@ public enum Value: Sendable {
     /// implementations. Absent in hosts that don't inject any (the CLI).
     case host(any HostObject)
 
+    /// A Rust-style `Result` — `Ok(value)` or `Err(message)`. Produced by
+    /// `try`/`iferror` reifying a raised DOMAIN error into a value, or by the
+    /// `Ok`/`Err` constructors directly. Recovery is by combinators
+    /// (`isOk`/`unwrap`/`unwrapOr`) since the language has no pattern matching.
+    case result(ResultValue)
+
+    /// `Ok` carries any value; `Err` carries the error's message string.
+    /// `indirect` breaks the Value↔ResultValue recursion.
+    public indirect enum ResultValue: Equatable, Sendable {
+        case ok(Value)
+        case err(String)
+    }
+
     /// The payload of `.record`. Carries what rendering/serialization needs
     /// (no back-reference to the full DataType — instances outlive
     /// redefinitions).
@@ -105,6 +118,7 @@ public enum Value: Sendable {
         case .money(let m): return "a \(m.typeName)"
         case .grouped: return "a grouped number"
         case .host(let object): return "a \(object.typeName)"
+        case .result: return "a Result"
         }
     }
 
@@ -155,7 +169,7 @@ public enum Value: Sendable {
                 numbers.append(contentsOf: try item.flattenedNumbers(for: function))
             }
             return numbers
-        case .string, .map, .function, .record, .host:
+        case .string, .map, .function, .record, .host, .result:
             throw EngineError.domainError(
                 message: "\(function)() works on numbers — got \(kindName)")
         }
@@ -218,6 +232,9 @@ extension Value: Equatable {
         case (.number(let a), .grouped(let b)): return a == b
         case (.grouped(let a), .money(let b)): return a == b.value
         case (.money(let a), .grouped(let b)): return a.value == b
+        // Results compare structurally: Ok(x)==Ok(x), Err(m)==Err(m), never
+        // Ok==Err (ResultValue's synthesized Equatable does exactly this).
+        case (.result(let a), .result(let b)): return a == b
         default:
             return false
         }
@@ -290,6 +307,13 @@ extension Value: CustomStringConvertible {
             return n.description
         case .host(let object):
             return object.description
+        case .result(let result):
+            // Constructor-call form — re-parses through the Ok/Err builtins to
+            // an equal value, exactly like a record or Money literal.
+            switch result {
+            case .ok(let value): return "Ok(\(value.description))"
+            case .err(let message): return "Err(\(Self.quoted(message)))"
+            }
         }
     }
 
@@ -302,7 +326,7 @@ extension Value: CustomStringConvertible {
     /// arrays/maps read cleanly too.
     public var displayDescription: String {
         switch self {
-        case .number, .string, .function, .record, .host:
+        case .number, .string, .function, .record, .host, .result:
             return description
         case .array(let items):
             return "[" + items.map(\.displayDescription).joined(separator: ", ") + "]"
@@ -340,7 +364,8 @@ extension Value: CustomStringConvertible {
         case .host: return true
         case .array(let items): return items.contains { $0.containsHost }
         case .map(let entries): return entries.contains { $0.value.containsHost }
-        case .number, .string, .function, .record, .fixedInt, .fixedDecimal, .money, .grouped: return false
+        case .result(.ok(let value)): return value.containsHost
+        case .number, .string, .function, .record, .fixedInt, .fixedDecimal, .money, .grouped, .result: return false
         }
     }
 

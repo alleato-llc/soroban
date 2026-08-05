@@ -66,10 +66,12 @@ impl Evaluator<'_> {
                 });
             }
             if depth >= MAX_CALL_DEPTH || iterations >= MAX_TAIL_ITERATIONS {
-                return Err(EngineError::domain(format!(
-                    "function calls nested too deeply — if {}() is recursive, check its base case — e.g. factorial is fact2(n) = if(n <= 1, 1, n * fact2(n - 1)), fibonacci is fib(n) = if(n <= 2, 1, fib(n - 1) + fib(n - 2))",
-                    function.name
-                )));
+                return Err(EngineError::Panic {
+                    message: format!(
+                        "function calls nested too deeply — if {}() is recursive, check its base case — e.g. factorial is fact2(n) = if(n <= 1, 1, n * fact2(n - 1)), fibonacci is fib(n) = if(n <= 2, 1, fib(n - 1) + fib(n - 2))",
+                        function.name
+                    ),
+                });
             }
             // Parameters shadow captures, which shadow globals.
             let mut locals = captures.clone();

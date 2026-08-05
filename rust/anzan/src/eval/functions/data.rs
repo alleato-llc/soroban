@@ -8,7 +8,7 @@
 use crate::eval::evaluator::require_int;
 use crate::eval::json::{json_text, JsonParser};
 use crate::eval::registry::{Applier, BuiltinFunction, FunctionCategory, Implementation};
-use crate::eval::value::Value;
+use crate::eval::value::{ResultValue, Value};
 use crate::{BigDecimal, EngineError};
 
 pub(crate) fn list() -> Vec<BuiltinFunction> {
@@ -196,6 +196,73 @@ pub(crate) fn list() -> Vec<BuiltinFunction> {
             arity: 2..=3,
             implementation: Implementation::Values(seq),
         },
+        // --- Result (Ok/Err) constructors and combinators -----------------
+        // `try`/`iferror`/`ifpanic` are special forms (parser/primary); these
+        // are the ordinary functions that build and read a Result. No pattern
+        // matching, so recovery is predicates + unwrap.
+        BuiltinFunction {
+            name: "Ok",
+            category: FunctionCategory::Data,
+            signature: "Ok(value)",
+            summary: "A successful Result carrying `value` — the success case of try/iferror. Read it with isOk / unwrap / unwrapOr.",
+            examples: &["Ok(4)", "isOk(Ok(4))"],
+            arity: 1..=1,
+            implementation: Implementation::Values(ok),
+        },
+        BuiltinFunction {
+            name: "Err",
+            category: FunctionCategory::Data,
+            signature: "Err(message)",
+            summary: "A failed Result carrying an error message string — the failure case of try. Read it with isError / unwrapErr / unwrapOr.",
+            examples: &["Err(\"nope\")", "isError(Err(\"nope\"))"],
+            arity: 1..=1,
+            implementation: Implementation::Values(err),
+        },
+        BuiltinFunction {
+            name: "isOk",
+            category: FunctionCategory::Data,
+            signature: "isOk(result)",
+            summary: "1 if the Result is Ok, 0 if it is Err — branch on it with if().",
+            examples: &["isOk(Ok(4))", "isOk(Err(\"x\"))"],
+            arity: 1..=1,
+            implementation: Implementation::Values(is_ok),
+        },
+        BuiltinFunction {
+            name: "isError",
+            category: FunctionCategory::Data,
+            signature: "isError(result)",
+            summary: "1 if the Result is Err, 0 if it is Ok.",
+            examples: &["isError(Err(\"x\"))", "isError(Ok(4))"],
+            arity: 1..=1,
+            implementation: Implementation::Values(is_error),
+        },
+        BuiltinFunction {
+            name: "unwrap",
+            category: FunctionCategory::Data,
+            signature: "unwrap(result)",
+            summary: "The Ok value — or RE-RAISES the error if the Result is Err. Use unwrapOr for a safe default.",
+            examples: &["unwrap(Ok(4))", "unwrapOr(Err(\"x\"), 0)"],
+            arity: 1..=1,
+            implementation: Implementation::Values(unwrap),
+        },
+        BuiltinFunction {
+            name: "unwrapOr",
+            category: FunctionCategory::Data,
+            signature: "unwrapOr(result, default)",
+            summary: "The Ok value, or `default` if the Result is Err — the safe unwrap.",
+            examples: &["unwrapOr(Ok(4), 0)", "unwrapOr(Err(\"x\"), 0)"],
+            arity: 2..=2,
+            implementation: Implementation::Values(unwrap_or),
+        },
+        BuiltinFunction {
+            name: "unwrapErr",
+            category: FunctionCategory::Data,
+            signature: "unwrapErr(result)",
+            summary: "The Err message string — or an error if the Result is Ok.",
+            examples: &["unwrapErr(Err(\"nope\"))", "isError(Err(\"nope\"))"],
+            arity: 1..=1,
+            implementation: Implementation::Values(unwrap_err),
+        },
     ]
 }
 
@@ -216,7 +283,8 @@ fn len(arguments: &[Value]) -> Result<Value, EngineError> {
         | Value::Money(_)
         | Value::Grouped(_)
         | Value::Function(_)
-        | Value::Host(_) => Err(EngineError::domain(
+        | Value::Host(_)
+        | Value::Result(_) => Err(EngineError::domain(
             "len() works on arrays, maps, and strings",
         )),
     }
@@ -586,4 +654,83 @@ fn seq(arguments: &[Value]) -> Result<Value, EngineError> {
         current = &current + &step;
     }
     Ok(Value::Array(values))
+}
+
+// --- Result (Ok/Err) constructors and combinators -----------------------
+
+fn ok(arguments: &[Value]) -> Result<Value, EngineError> {
+    Ok(Value::Result(Box::new(ResultValue::Ok(
+        arguments[0].clone(),
+    ))))
+}
+
+fn err(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::String(message) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "Err() wants a message string, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    Ok(Value::Result(Box::new(ResultValue::Err(message.clone()))))
+}
+
+fn is_ok(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::Result(result) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "isOk() works on a Result, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    Ok(Value::bool(matches!(result.as_ref(), ResultValue::Ok(_))))
+}
+
+fn is_error(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::Result(result) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "isError() works on a Result, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    Ok(Value::bool(matches!(result.as_ref(), ResultValue::Err(_))))
+}
+
+fn unwrap(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::Result(result) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "unwrap() works on a Result, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    match result.as_ref() {
+        ResultValue::Ok(value) => Ok(value.clone()),
+        ResultValue::Err(message) => Err(EngineError::domain(message.clone())),
+    }
+}
+
+fn unwrap_or(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::Result(result) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "unwrapOr() works on a Result, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    match result.as_ref() {
+        ResultValue::Ok(value) => Ok(value.clone()),
+        ResultValue::Err(_) => Ok(arguments[1].clone()),
+    }
+}
+
+fn unwrap_err(arguments: &[Value]) -> Result<Value, EngineError> {
+    let Value::Result(result) = &arguments[0] else {
+        return Err(EngineError::domain(format!(
+            "unwrapErr() works on a Result, got {}",
+            arguments[0].kind_name()
+        )));
+    };
+    match result.as_ref() {
+        ResultValue::Err(message) => Ok(Value::String(message.clone())),
+        ResultValue::Ok(value) => Err(EngineError::domain(format!(
+            "unwrapErr() on an Ok({value})"
+        ))),
+    }
 }

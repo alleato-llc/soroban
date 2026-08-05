@@ -85,6 +85,23 @@ pub enum Expression {
         then: Box<Expression>,
         otherwise: Box<Expression>,
     },
+    /// `try(expr)` — a special form: evaluates `expr` and reifies a raised
+    /// DOMAIN error into a Result (Ok on success, Err(message) on failure). A
+    /// panic (runaway guard) propagates untouched.
+    TryExpression(Box<Expression>),
+    /// `iferror(expr, fallback)` — a special form: `expr`'s value, or
+    /// `fallback` on a domain error. The fallback stays lazy; a panic
+    /// propagates.
+    IfError {
+        guarded: Box<Expression>,
+        fallback: Box<Expression>,
+    },
+    /// `ifpanic(expr, fallback)` — a special form: `expr`'s value, or
+    /// `fallback` on a PANIC (runaway guard). A domain error propagates.
+    IfPanic {
+        guarded: Box<Expression>,
+        fallback: Box<Expression>,
+    },
     /// `man pmt` / `manual pmt` / `help pmt` — prints documentation; the
     /// argument is a NAME, never evaluated, space-separated (no parentheses).
     HelpRequest {
@@ -340,6 +357,10 @@ impl Expression {
                 condition.contains_cell_reference()
                     || then.contains_cell_reference()
                     || otherwise.contains_cell_reference()
+            }
+            Self::TryExpression(guarded) => guarded.contains_cell_reference(),
+            Self::IfError { guarded, fallback } | Self::IfPanic { guarded, fallback } => {
+                guarded.contains_cell_reference() || fallback.contains_cell_reference()
             }
             Self::HelpRequest { .. } | Self::StringLiteral(_) => false,
             Self::ArrayLiteral(items) => items.iter().any(Expression::contains_cell_reference),

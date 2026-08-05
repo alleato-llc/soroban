@@ -45,7 +45,7 @@ extension Evaluator {
             }
             return value
 
-        case .number, .fixedInt, .fixedDecimal, .money, .grouped, .function:
+        case .number, .fixedInt, .fixedDecimal, .money, .grouped, .function, .result:
             throw EngineError.domainError(message: "\(base.kindName) can't be indexed")
         }
     }

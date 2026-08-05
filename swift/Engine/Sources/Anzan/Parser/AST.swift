@@ -42,6 +42,16 @@ public indirect enum Expression: Equatable, Sendable {
     /// `if(cond, then, else)` — a special form: only the taken branch is
     /// evaluated, so the other may divide by zero or recurse.
     case conditional(condition: Expression, then: Expression, else: Expression)
+    /// `try(expr)` — a special form: evaluates `expr` and reifies a raised
+    /// DOMAIN error into a Result (Ok on success, Err(message) on failure). A
+    /// panic (runaway guard) propagates untouched.
+    case tryExpression(Expression)
+    /// `iferror(expr, fallback)` — a special form: `expr`'s value, or `fallback`
+    /// on a domain error. The fallback stays lazy; a panic propagates.
+    case ifError(guarded: Expression, fallback: Expression)
+    /// `ifpanic(expr, fallback)` — a special form: `expr`'s value, or `fallback`
+    /// on a PANIC (runaway guard). A domain error propagates.
+    case ifPanic(guarded: Expression, fallback: Expression)
     /// `man pmt` / `manual pmt` / `help pmt` — prints documentation; the
     /// argument is a NAME, never evaluated, space-separated (no parentheses).
     case helpRequest(name: String)
@@ -197,6 +207,10 @@ extension Expression {
         case .conditional(let condition, let then, let other):
             return condition.containsCellReference || then.containsCellReference
                 || other.containsCellReference
+        case .tryExpression(let guarded):
+            return guarded.containsCellReference
+        case .ifError(let guarded, let fallback), .ifPanic(let guarded, let fallback):
+            return guarded.containsCellReference || fallback.containsCellReference
         case .helpRequest, .stringLiteral:
             return false
         case .arrayLiteral(let items):

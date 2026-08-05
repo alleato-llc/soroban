@@ -144,6 +144,21 @@ extension Calculator {
             signature: "∏_i=1^5(term)   ·   ∏(x, y, …)",
             summary: "Product — ∑'s multiplicative sibling (type product_i=1^5(…)). ∏_i=1^n(i) is an exact factorial; ∏_i=1^n(1 + r) is compound growth.",
             examples: ["∏_i=1^5(i)", "∏(2, 3, 4)"]),
+        FunctionDoc(
+            name: "try",
+            signature: "try(expression)",
+            summary: "Evaluates the expression and reifies a raised error into a Result — Ok(value) on success, Err(message) on a domain error (division by zero, out of range, type). A panic (runaway guard) is NOT caught. Read it with isOk/unwrap/unwrapOr.",
+            examples: ["try(1 / 0)", "unwrapOr(try(2 + 2), 0)"]),
+        FunctionDoc(
+            name: "iferror",
+            signature: "iferror(expression, fallback)",
+            summary: "The expression's value, or `fallback` if it raises a domain error — the spreadsheet IFERROR. The fallback stays lazy (only evaluated on failure); a panic still propagates.",
+            examples: ["iferror(1 / 0, 0)", "iferror(2 + 2, 0)"]),
+        FunctionDoc(
+            name: "ifpanic",
+            signature: "ifpanic(expression, fallback)",
+            summary: "The expression's value, or `fallback` if it hits a PANIC — a sanity-limit / runaway guard (call depth, tail iterations, reduction span). The deliberate isolation-boundary form; ordinary iferror never catches a panic, and ifpanic re-raises a plain domain error.",
+            examples: ["ifpanic(1 + 1, 0)"]),
     ]
 
     static let operators: [FunctionDoc] = [

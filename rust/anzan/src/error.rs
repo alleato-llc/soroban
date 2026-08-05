@@ -30,6 +30,12 @@ pub enum EngineError {
     DomainError {
         message: String,
     },
+    /// A sanity-limit / runaway guard (call depth, tail iterations, reduction
+    /// span) — the "panic" tier. Recoverable only by `ifpanic`, never by
+    /// `iferror`/`try`, so an ordinary error handler can't defeat the guard.
+    Panic {
+        message: String,
+    },
 }
 
 impl EngineError {
@@ -37,6 +43,12 @@ impl EngineError {
         Self::DomainError {
             message: message.into(),
         }
+    }
+
+    /// True for the sanity-limit / runaway "panic" tier — the tier `iferror`
+    /// and `try` must NOT recover (only `ifpanic` does).
+    pub fn is_panic(&self) -> bool {
+        matches!(self, Self::Panic { .. })
     }
 
     /// Column to point a caret at, when the error is positional.
@@ -72,6 +84,7 @@ impl fmt::Display for EngineError {
                 )
             }
             Self::DomainError { message } => write!(f, "{message}"),
+            Self::Panic { message } => write!(f, "{message}"),
         }
     }
 }

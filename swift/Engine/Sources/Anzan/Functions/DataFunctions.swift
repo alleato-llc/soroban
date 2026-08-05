@@ -17,7 +17,7 @@ let dataFunctions: [BuiltinFunction] = [
             case .map(let entries): return .number(BigDecimal(entries.count))
             case .record(let record): return .number(BigDecimal(record.entries.count))
             case .string(let text): return .number(BigDecimal(text.count))
-            case .number, .fixedInt, .fixedDecimal, .money, .grouped, .function, .host:
+            case .number, .fixedInt, .fixedDecimal, .money, .grouped, .function, .host, .result:
                 throw EngineError.domainError(message: "len() works on arrays, maps, and strings")
             }
         }),
@@ -405,6 +405,124 @@ let dataFunctions: [BuiltinFunction] = [
                 current = current + step
             }
             return .array(values)
+        }),
+
+    // --- Result (Ok/Err) constructors and combinators ---------------------
+    // `try`/`iferror`/`ifpanic` are special forms (Parser+Primary); these are
+    // the ordinary functions that build and read a Result. No pattern matching,
+    // so recovery is predicates + unwrap.
+
+    BuiltinFunction(
+        name: "Ok",
+        category: .data,
+        signature: "Ok(value)",
+        summary: "A successful Result carrying `value` — the success case of try/iferror. Read it with isOk / unwrap / unwrapOr.",
+        examples: ["Ok(4)", "isOk(Ok(4))"],
+        arity: 1...1,
+        applyValues: { arguments in
+            .result(.ok(arguments[0]))
+        }),
+
+    BuiltinFunction(
+        name: "Err",
+        category: .data,
+        signature: "Err(message)",
+        summary: "A failed Result carrying an error message string — the failure case of try. Read it with isError / unwrapErr / unwrapOr.",
+        examples: ["Err(\"nope\")", "isError(Err(\"nope\"))"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .string(let message) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "Err() wants a message string, got \(arguments[0].kindName)")
+            }
+            return .result(.err(message))
+        }),
+
+    BuiltinFunction(
+        name: "isOk",
+        category: .data,
+        signature: "isOk(result)",
+        summary: "1 if the Result is Ok, 0 if it is Err — branch on it with if().",
+        examples: ["isOk(Ok(4))", "isOk(Err(\"x\"))"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .result(let result) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "isOk() works on a Result, got \(arguments[0].kindName)")
+            }
+            if case .ok = result { return .bool(true) }
+            return .bool(false)
+        }),
+
+    BuiltinFunction(
+        name: "isError",
+        category: .data,
+        signature: "isError(result)",
+        summary: "1 if the Result is Err, 0 if it is Ok.",
+        examples: ["isError(Err(\"x\"))", "isError(Ok(4))"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .result(let result) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "isError() works on a Result, got \(arguments[0].kindName)")
+            }
+            if case .err = result { return .bool(true) }
+            return .bool(false)
+        }),
+
+    BuiltinFunction(
+        name: "unwrap",
+        category: .data,
+        signature: "unwrap(result)",
+        summary: "The Ok value — or RE-RAISES the error if the Result is Err. Use unwrapOr for a safe default.",
+        examples: ["unwrap(Ok(4))", "unwrapOr(Err(\"x\"), 0)"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .result(let result) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "unwrap() works on a Result, got \(arguments[0].kindName)")
+            }
+            switch result {
+            case .ok(let value): return value
+            case .err(let message): throw EngineError.domainError(message: message)
+            }
+        }),
+
+    BuiltinFunction(
+        name: "unwrapOr",
+        category: .data,
+        signature: "unwrapOr(result, default)",
+        summary: "The Ok value, or `default` if the Result is Err — the safe unwrap.",
+        examples: ["unwrapOr(Ok(4), 0)", "unwrapOr(Err(\"x\"), 0)"],
+        arity: 2...2,
+        applyValues: { arguments in
+            guard case .result(let result) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "unwrapOr() works on a Result, got \(arguments[0].kindName)")
+            }
+            switch result {
+            case .ok(let value): return value
+            case .err: return arguments[1]
+            }
+        }),
+
+    BuiltinFunction(
+        name: "unwrapErr",
+        category: .data,
+        signature: "unwrapErr(result)",
+        summary: "The Err message string — or an error if the Result is Ok.",
+        examples: ["unwrapErr(Err(\"nope\"))", "isError(Err(\"nope\"))"],
+        arity: 1...1,
+        applyValues: { arguments in
+            guard case .result(let result) = arguments[0] else {
+                throw EngineError.domainError(
+                    message: "unwrapErr() works on a Result, got \(arguments[0].kindName)")
+            }
+            switch result {
+            case .err(let message): return .string(message)
+            case .ok(let value):
+                throw EngineError.domainError(message: "unwrapErr() on an Ok(\(value.description))")
+            }
         }),
 ]
 

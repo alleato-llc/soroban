@@ -17,6 +17,13 @@ The GitHub Release for each tag is the point of truth for the signed, notarized
 
 ### Added
 
+- **Error handling — `try`/`iferror`/`ifpanic` + a `Result` (`Ok`/`Err`) type**
+  (shared behavior, `spec/anzan/errors.feature` — see the root changelog). A new
+  `.panic` `EngineError` tier (the call-depth/tail-iteration and reduction-span
+  guards throw it now), a `.result` `Value` case (`indirect enum ResultValue`),
+  three special forms mirroring `if` (`Parser+Primary`/`Evaluator` catch by
+  tier), and the `Ok`/`Err`/`isOk`/`isError`/`unwrap`/`unwrapOr`/`unwrapErr`
+  builtins in `Functions/DataFunctions.swift`.
 - **String tooling — `slice`, `split`, `charCode`/`fromCharCode`** (shared
   behavior, `spec/anzan/structures.feature` — see the root changelog). Four
   builtins in `Engine/Sources/Anzan/Functions/DataFunctions.swift`:
